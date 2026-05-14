@@ -7,7 +7,7 @@ app.use(morgan('dev'));
 app.use(express.urlencoded({ extended: true }));
 
 app.get('/api/sandbox/health', (req, res) => {
-  res.status(200).json({ message: 'sandbox is running', status: 'ok' });
+  res.status(200).json({ message: 'sandbox is running okay', status: 'ok' });
 });
 
 
