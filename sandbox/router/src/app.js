@@ -27,7 +27,7 @@ function getProxy(sandboxId) {
     });
   }
 
-  return AgentProxies[sandboxId];
+ return proxies[ sandboxId ];
 }
 
 function getAgentProxy(sandboxId) {
@@ -47,6 +47,7 @@ app.use((req, res, next) => {
   const host = req.headers.host;
   const sandboxId = host.split(".")[0];
   if (host.split(".")[1] === "agent") {
+       return getAgentProxy(sandboxId)(req, res, next);
   } else {
     return getProxy(sandboxId)(req, res, next);
   }
