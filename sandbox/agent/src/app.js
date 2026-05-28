@@ -19,4 +19,7 @@ app.get("/list-files",async(req,res)=>{
     res.status(200).json({messages: "files in working directory",  elements})
 })
 
+
+app.get("/read-file",async(req,res)=>{})
+
 export default app
