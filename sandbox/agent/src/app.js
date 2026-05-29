@@ -20,6 +20,8 @@ app.get("/list-files",async(req,res)=>{
 })
 
 
-app.get("/read-file",async(req,res)=>{})
+app.get("/read-file",async(req,res)=>{
+    console.log("read file request received with query: ")
+})
 
 export default app
