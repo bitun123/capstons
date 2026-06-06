@@ -7,6 +7,8 @@ const WORKING_DIR = "/workspace";
 const app = express();
 
 app.use(morgan("dev"));
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 
 /*
 @route GET /
@@ -18,15 +20,47 @@ app.get("/", (req, res) => {
 
 /*
 @route GET /list-files
-@desc Lists all files in the working directory. This endpoint allows clients to see what files are available for reading or manipulation.
+@desc Lists all files in the working directory and its subdirectories. Returns a json object with the file paths relative to the working directory. exclude directories like node_modules and .git , dist etc. the response should be a json object with a property files containing an array of file paths.
+eg .{
+"files": [
+"file1.txt",
+"src/file2.txt",
+"src/subdir/file3.txt"
+]
+}
 */
 
 app.get("/list-files", async (req, res) => {
-  const elements = await fs.promises.readdir(WORKING_DIR);
+  const listFiles = async (dir, baseDir) => {
+    const entries = await fs.promises.readdir(dir, { withFileTypes: true });
+    const files = []
+for(const entry of entries){
+  const fullPath = path.join(dir, entry.name);
+  const relativePath = path.relative(baseDir, fullPath);
+  // Exclude directories like node_modules, .git, dist etc.
+  if(entry.isDirectory() && ["node_modules", ".git", "dist"].includes(entry.name)){
+    continue;
+  }
+  if(entry.isDirectory()){
+    const subFiles = await listFiles(fullPath, baseDir);
+    files.push(...subFiles);
+  }else{
+    files.push(relativePath);
+  }
+}
+return files;
+  };
 
-  res.status(200).json({ messages: "files in working directory", elements });
+  try {
+    const files = await listFiles(WORKING_DIR, WORKING_DIR);
+    res.status(200).json({ message: "Files listed successfully", files });
+  } catch (err) {
+    res
+      .status(500)
+      .json({ message: `Error listing files: ${err.message}`, status: "error" });
+  }
+  
 });
-
 
 /*
 @route GET /read-files
@@ -45,7 +79,7 @@ app.get("/read-files", async (req, res) => {
 
   const fileList = files.split(",");
 
-const result = await Promise.all(
+  const result = await Promise.all(
     fileList.map(async (file) => {
       const filePath = `${WORKING_DIR}/${file}`;
       try {
@@ -60,33 +94,71 @@ const result = await Promise.all(
       }
     }),
   );
-  res.status(200).json({ messages: "Content of requested files", files: result });
+  res
+    .status(200)
+    .json({ message: "Content of requested files", files: result });
 });
 
 /*
-@route PATCH /update-file
-@desc Updates the content of a specified file in the working directory. Clients can specify the file to update and the new content in the request body.
-Example request body: { "file": "file1.txt", "content": "New content for the file" }
-*/
-
+ *@route PATCH /update-file
+ *@desc Updates the content of a specified file in the working directory. Clients can specify the file to update and the new content in the request body.
+ *Example request body: { "file": "file1.txt", "content": "New content for the file" }
+ */
 
 app.patch("/update-file", async (req, res) => {
-const updates = req.body.updates;
+  const updates = req.body.updates;
 
-if(!updates || !Array.isArray(updates)) {
-  return res.status(400).json({ message: "Invalid updates format", status: "error" });
-}
+  if (!updates || !Array.isArray(updates)) {
+    return res
+      .status(400)
+      .json({ message: "Invalid updates format", status: "error" });
+  }
 
-const results = await Promise.all(updates.map(async (update) => {
-const { file, content } = update;
-const filePath = path.join(WORKING_DIR, file);
-try {
-  await fs.promises.writeFile(filePath, content, "utf-8");
-  return { [filePath]: "File updated successfully" };
-} catch (err) {
-  return { [filePath]: `Error updating file: ${err.message}` };
-}
-}))
-res.status(200).json({ messages: "File update results", results });
+  const results = await Promise.all(
+    updates.map(async (update) => {
+      const { file, content } = update;
+      const filePath = path.join(WORKING_DIR, file);
+      try {
+        await fs.promises.writeFile(filePath, content, "utf-8");
+        return { [filePath]: "File updated successfully" };
+      } catch (err) {
+        return { [filePath]: `Error updating file: ${err.message}` };
+      }
+    }),
+  );
+  res.status(200).json({ messages: "File update results", results });
 });
+
+/*
+ *@route POST /create-files
+ *@desc Creates new files in the working directory with specified content in the request body should contain a property named "files" with a json array of file objects.each object should have a "name" property specifying the file path and a content property specifying the new file content.
+ *Example request body: { "files": [ { "name": "file1.txt", "content": "Content for file 1" }, { "name": "file2.txt", "content": "Content for file 2" } ] }
+ */
+
+app.post("/create-files", async (req, res) => {
+  const files = req.body.files;
+
+  if (!files || !Array.isArray(files)) {
+    return res
+      .status(400)
+      .json({ message: "Invalid files format", status: "error" });
+  }
+
+  const results = await Promise.all(
+    files.map(async (file) => {
+      const { name, content } = file;
+      const filePath = path.join(WORKING_DIR, name);
+      try {
+        await fs.promises.writeFile(filePath, content, "utf-8");
+        return { [filePath]: "File created successfully" };
+      } catch (err) {
+        return {
+          [filePath]: `Error creating file: ${err.message}`,
+        };
+      }
+    }),
+  );
+  res.status(200).json({ messages: "File creation results", results });
+});
+
 export default app;
