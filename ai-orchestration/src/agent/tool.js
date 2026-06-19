@@ -2,6 +2,7 @@ import axios from "axios"
 import {tool} from "langchain"
 import * as z from "zod"
 
+//tool to list all files in the project directory.
 export const listFiles = tool( 
     async ({
         paths: []
@@ -15,6 +16,7 @@ export const listFiles = tool(
     }
 )
 
+//tool to read the content of a specific file.
 export const readFile = tool(
     async ({files:[]})=>{
         const response = await axios.get("http://019ecc56-80c2-711a-a9dc-0cb6d9fa39b4.agent.localhost/read-files?files=" + files.join(","))
@@ -28,6 +30,7 @@ export const readFile = tool(
     }
 )
 
+//tool to update the content and create a new file.
 export const updateFile = tool(
     async ({files})=>{
         const response = await axios.post("http://019ecc56-80c2-711a-a9dc-0cb6d9fa39b4.agent.localhost/update-file",{
