@@ -31,6 +31,7 @@ eg .{
 */
 
 app.get("/list-files", async (req, res) => {
+    console.log("LIST FILES API HIT");
   const listFiles = async (dir, baseDir) => {
     const entries = await fs.promises.readdir(dir, { withFileTypes: true });
     const files = []
